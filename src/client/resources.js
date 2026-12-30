@@ -6,6 +6,8 @@ function abortError() {
 
 function responseBody(xhr) {
   if (xhr.response !== null && typeof xhr.response === 'object') return xhr.response
+  // A failed JSON decode yields null. Reading responseText in JSON mode throws InvalidStateError.
+  if (xhr.responseType === 'json') return null
   if (typeof xhr.responseText === 'string' && xhr.responseText !== '') {
     try { return JSON.parse(xhr.responseText) } catch { return null }
   }

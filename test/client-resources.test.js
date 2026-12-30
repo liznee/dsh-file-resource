@@ -21,6 +21,10 @@ class FakeXhr extends EventTarget {
     this.aborted = false
     FakeXhr.last = this
   }
+  get responseText() {
+    if (this.responseType === 'json') throw new DOMException('Not a text response', 'InvalidStateError')
+    return ''
+  }
   open(method, url) { this.method = method; this.url = url }
   setRequestHeader(name, value) { this.headers[name] = value }
   send(body) { this.body = body }
@@ -52,6 +56,15 @@ test('uploads raw bytes with scoped metadata and real progress events', async ()
   xhr.complete(200, { ok: true, resource: { resourceId: 'res_123', status: 'ready' } })
   assert.deepEqual(await operation.promise, { resourceId: 'res_123', status: 'ready' })
   assert.deepEqual(progress, [0.6])
+})
+
+test('rejects an upload when the server returns a non-JSON error page', async () => {
+  const file = new Blob(['hello'], { type: 'text/plain' })
+  file.name = 'notes.txt'
+  const operation = uploadBrowserResource({ sessionId: 'session-a', file, XMLHttpRequestCtor: FakeXhr })
+  // A browser exposes null for a response it could not decode as JSON.
+  FakeXhr.last.complete(502, null)
+  await assert.rejects(operation.promise, { message: 'Upload failed (502)' })
 })
 
 test('aborting an upload rejects it without converting cancellation into an error card', async () => {
